@@ -1,3 +1,8 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
 from __future__ import annotations
 
 import json
@@ -8,6 +13,29 @@ from tempfile import TemporaryDirectory
 from typing import ClassVar
 
 from .. import replay
+
+
+COPYRIGHT_HEADER: bytes = (
+    b"# Copyright (c) Meta Platforms, Inc. and affiliates.\n"
+    b"#\n"
+    b"# This source code is licensed under the MIT license found in the\n"
+    b"# LICENSE file in the root directory of this source tree.\n\n"
+)
+
+
+def check_copyright(blobs: dict[str, bytes]) -> None:
+    for name, data in blobs.items():
+        if not name.endswith(".py"):
+            continue
+        offset = 0
+        for line in data.split(b"\n", 16)[:16]:
+            if data.startswith(COPYRIGHT_HEADER, offset):
+                break
+            offset += len(line) + 1
+        else:
+            raise ValueError(
+                f"{name}: missing approved copyright header in first 16 lines"
+            )
 
 
 class ReplayTest(unittest.TestCase):
@@ -40,6 +68,32 @@ class ReplayTest(unittest.TestCase):
         self.put(name, data)
         self.put(replay.MANIFEST, manifest)
         return replay.snapshot(self.root, replay.sha256(manifest))
+
+    def test_packaged_copyright_headers(self) -> None:
+        check_copyright(replay.snapshot(self.root, self.pin))
+
+    def test_copyright_header_controls(self) -> None:
+        for name in ("replay.py", "tests/test_replay.py"):
+            data = self.blobs[name]
+            self.assertTrue(data.startswith(COPYRIGHT_HEADER))
+            body = data.removeprefix(COPYRIGHT_HEADER)
+            check_copyright(self.repin(name, b"#\n" * 15 + data))
+            for kind, changed in (
+                ("missing", body),
+                (
+                    "wrong holder",
+                    data.replace(b"Meta Platforms, Inc.", b"Other Corp.", 1),
+                ),
+                ("line 17", b"#\n" * 16 + data),
+            ):
+                with self.subTest(name=name, control=kind):
+                    blobs = self.repin(name, changed)
+                    with self.assertRaisesRegex(
+                        ValueError, "missing approved copyright header"
+                    ) as raised:
+                        check_copyright(blobs)
+                    self.assertEqual(str(raised.exception).split(":", 1)[0], name)
+            self.repin(name, data)
 
     def test_clean_replay_repeats(self) -> None:
         output = replay.checked_replay(replay.snapshot(self.root, self.pin))

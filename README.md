@@ -21,4 +21,4 @@ The smallest passing setting is `(3, 6, 28)` with 9,243 vertices and a 0.520796 
 
 The checkout-based workflow checks consistency with the committed tree. For provenance, use the independently obtained review pin. For review guidance, see [Contributing](CONTRIBUTING.md) and the draft [Code of Conduct](CODE_OF_CONDUCT.md).
 
-The reader includes the [MIT License](LICENSE). Technical review copy only. The per-file author notice has not been approved; do not redistribute this draft.
+The reader includes the [MIT License](LICENSE). The Python files carry the project-specific copyright notice. This is a technical review copy, not a release; do not redistribute it.
